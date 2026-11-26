@@ -18,12 +18,27 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AuthProvider, useAuth } from "../src/auth/AuthContext";
 import { PhoneFrame } from "../src/components/PhoneFrame";
+import { colors, fonts } from "../src/theme";
+import { installWebStyles } from "../src/ui/webStyles";
+
+// Page-wide browser rules (the keyboard focus ring), added once at start-up.
+installWebStyles();
 
 function RootNavigator() {
   const { user, loading } = useAuth();
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        // Every screen sits on the paper background, and the set builder's
+        // header matches it, with its title in the serif.
+        contentStyle: { backgroundColor: colors.paper },
+        headerStyle: { backgroundColor: colors.paper },
+        headerTintColor: colors.ink,
+        headerTitleStyle: { fontFamily: fonts.display, fontSize: 20 },
+      }}
+    >
       <Stack.Screen name="index" />
       <Stack.Screen name="login" />
       <Stack.Protected guard={loading || !!user}>

@@ -1,7 +1,7 @@
 // How far the visitor is from a personalised feed (3 likes), and making sure
 // the switch happens the moment the 3rd like is saved, exactly once.
 import type { FeedResponse } from "../src/api/client";
-import { afterLike, mergeProgress, progressFrom, progressLabel } from "../src/feed/progress";
+import { afterLike, mergeProgress, progressBadge, progressFrom, progressLabel } from "../src/feed/progress";
 
 const cold = { personalised: false, likes: 0, likesNeeded: 3 };
 
@@ -52,4 +52,22 @@ test.each([
   [{ personalised: true, likes: 5, likesNeeded: 0 }, "Personalised from your 5 likes"],
 ])("progressLabel(%j)", (progress, label) => {
   expect(progressLabel(progress)).toBe(label);
+});
+
+// The feed header's dots: they fill as likes count, and turn pink ("For you")
+// once the feed is personalised. Screen readers get the full sentence.
+test("no progress yet (first batch still loading): no dots", () => {
+  expect(progressBadge(null)).toBeNull();
+});
+
+test.each([
+  [{ personalised: false, likes: 0, likesNeeded: 3 }, 0, "Like 3 more", "Best-sellers for now · like 3 more to personalise"],
+  [{ personalised: false, likes: 2, likesNeeded: 1 }, 2, "Like 1 more", "Best-sellers for now · like 1 more to personalise"],
+  [{ personalised: true, likes: 5, likesNeeded: 0 }, 3, "For you", "Personalised from your 5 likes"],
+])("progressBadge(%j): %i dots filled, %s", (progress, filled, label, description) => {
+  expect(progressBadge(progress)).toEqual({ filled, total: 3, personalised: progress.personalised, label, description });
+});
+
+test("if the server ever asked for more likes than there are dots, the words stay true", () => {
+  expect(progressBadge({ personalised: false, likes: 0, likesNeeded: 5 })).toMatchObject({ filled: 0, label: "Like 5 more" });
 });

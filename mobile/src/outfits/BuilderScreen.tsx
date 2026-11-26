@@ -124,7 +124,7 @@ export function BuilderScreen({ outfitId }: { outfitId?: string }) {
 
   let content;
   if (rows === null) {
-    content = error ? null : <ActivityIndicator style={{ marginTop: 24 }} />;
+    content = error ? null : <ActivityIndicator style={{ marginTop: 24 }} color={colors.ink} />;
   } else if (choices!.length === 0) {
     content = (
       <Text style={[styles.subtitle, { marginTop: 20 }]}>

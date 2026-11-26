@@ -1,17 +1,20 @@
-// One swipe card: photo, name, then type · brand · price, and the buttons
-// beneath: ✕, ↷ ("Not sure"), ♡, and ⓘ for the "about / why" panel.
+// One swipe card: the photo in an exact 2:3 frame (as big as fits), a small
+// ⓘ in its corner, then TYPE · BRAND and the price, the name, and the
+// buttons: ✕ (dislike), ↷ ("Not sure"), ♥ (like).
 //
 // Deliberately "presentational": it only draws what it's given and reports
-// taps through onLike / onDislike / onSkip / onToggleWhy. It knows nothing about the network,
-// batches or gestures. A swipe gesture can be added later by wrapping this
-// component and calling the same callbacks, with no rewrite.
+// taps through onLike / onDislike / onSkip / onToggleWhy. It knows nothing
+// about the network or batches, so a drag gesture can wrap it and call the
+// same callbacks.
 import { Image } from "expo-image";
-import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 
 import type { Product } from "../api/client";
 import { usePriceFormatter } from "../currencyStore";
-import { colors } from "../theme";
+import { fitPhoto } from "../feed/photoSize";
+import { colors, radius, sizes, space, typography } from "../theme";
+import { IconButton } from "../ui/IconButton";
 
 type Props = {
   product: Product;
@@ -23,87 +26,103 @@ type Props = {
   children?: ReactNode; // the ⓘ panel, drawn over the photo when open
 };
 
+// The photos are 400 x 600; a little larger than that still looks sharp.
+const MAX_CARD_WIDTH = 420;
+// Height of everything under the photo: the type/price line and two lines of
+// name (90 px), and the buttons with the gap above them (80 px), plus a
+// little slack. The photo gets what's left.
+const CARD_CHROME = 176;
+
 export function ProductCard({ product, onLike, onDislike, onSkip, onToggleWhy, whyOpen = false, children }: Props) {
-  // The type first: the name alone ("Prima") doesn't say what the garment is.
   const price = usePriceFormatter(); // in the chosen currency, "≈" if converted
-  const meta = [product.type, product.brand, price(product.price, product.currency)]
-    .filter(Boolean)
-    .join(" · ");
+  // The space the card may fill, measured once the screen is laid out. The
+  // photo takes the largest 2:3 box that leaves room for the text and buttons,
+  // and the three are centred together, so on a tall screen (a tablet) they
+  // stay one group instead of the photo floating away from its name.
+  const [area, setArea] = useState({ width: 0, height: 0 });
+  const photo = fitPhoto(Math.min(area.width, MAX_CARD_WIDTH), area.height - CARD_CHROME);
+  const eyebrow = [product.type, product.brand].filter(Boolean).join(" · ");
+
+  function measure(e: LayoutChangeEvent) {
+    const { width, height } = e.nativeEvent.layout;
+    setArea((a) => (a.width === width && a.height === height ? a : { width, height }));
+  }
+
   return (
-    <View style={card.wrap}>
-      <View style={card.photoBox}>
-        {product.image_url ? (
-          <Image
-            source={product.image_url}
-            style={card.photo}
-            contentFit="contain"
-            transition={200}
-            accessibilityLabel={product.name}
-          />
-        ) : (
-          <View style={[card.photo, card.noPhoto]}>
-            <Text style={card.muted}>No photo</Text>
-          </View>
-        )}
-        {whyOpen && children}
+    <View style={card.wrap} onLayout={measure}>
+      {photo.height > 0 && (
+        <View style={[card.photoBox, photo]}>
+          {product.image_url ? (
+            <Image
+              source={product.image_url}
+              style={card.photo}
+              contentFit="cover"
+              transition={200}
+              accessibilityLabel={product.name}
+            />
+          ) : (
+            <View style={[card.photo, card.noPhoto]}>
+              <Text style={typography.meta}>No photo</Text>
+            </View>
+          )}
+          {whyOpen && children}
+          {onToggleWhy && (
+            <View style={card.whyButton}>
+              <IconButton
+                icon="information"
+                label="About this piece, and why you're seeing it"
+                tone="onPhoto"
+                size={36}
+                filled={whyOpen}
+                expanded={whyOpen}
+                onPress={onToggleWhy}
+              />
+            </View>
+          )}
+        </View>
+      )}
+
+      <View style={[card.info, photo.width > 0 && { width: photo.width }]}>
+        <View style={card.eyebrowRow}>
+          <Text style={[typography.eyebrow, card.eyebrow]} numberOfLines={1}>
+            {eyebrow}
+          </Text>
+          <Text style={typography.bodyStrong}>{price(product.price, product.currency)}</Text>
+        </View>
+        <Text style={[typography.heading, card.name]} numberOfLines={2}>
+          {product.name}
+        </Text>
       </View>
-      <Text style={card.name} numberOfLines={2}>{product.name}</Text>
-      <Text style={card.meta}>{meta}</Text>
+
       <View style={card.buttons}>
-        <RoundButton label="✕" hint="Dislike" onPress={onDislike} />
-        {onSkip && <RoundButton label="↷" hint="Not sure: show me this again later" onPress={onSkip} />}
-        <RoundButton label="♡" hint="Like" onPress={onLike} />
-        {onToggleWhy && (
-          <RoundButton
-            label={whyOpen ? "×" : "ⓘ"}
-            hint={whyOpen ? "Close details" : "About this piece, and why you're seeing it"}
-            onPress={onToggleWhy}
+        <IconButton icon="close" label="Dislike" size={sizes.action} onPress={onDislike} />
+        {onSkip && (
+          <IconButton
+            icon="arrow-redo-outline"
+            label="Not sure: show me this again later"
+            size={sizes.actionSmall}
+            tone="soft"
+            onPress={onSkip}
           />
         )}
+        <IconButton icon="heart-outline" label="Like" size={sizes.action} tone="accent" onPress={onLike} />
       </View>
     </View>
   );
 }
 
-export function RoundButton({ label, hint, onPress }: { label: string; hint: string; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={hint}
-      style={({ pressed }) => [card.round, pressed && card.pressed]}
-    >
-      <Text style={card.roundText}>{label}</Text>
-    </Pressable>
-  );
-}
-
-// The photos are 400 x 600. Capping the card near that width keeps them
-// sharp on a desktop (a 1,500 px-wide card blew them up about 4x), and
-// "contain" shows the whole garment instead of cropping it to fit the box.
-const MAX_CARD_WIDTH = 420;
-
 const card = StyleSheet.create({
-  wrap: { flex: 1, width: "100%", maxWidth: MAX_CARD_WIDTH },
-  // The grey box doubles as the placeholder while the photo loads.
-  photoBox: { flex: 1, borderRadius: 16, overflow: "hidden", backgroundColor: colors.fieldBg },
+  // Fills the space the feed gives it (that's what gets measured); the photo,
+  // text and buttons sit centred inside it as one group.
+  wrap: { flex: 1, width: "100%", alignItems: "center", justifyContent: "center" },
+  photoBox: { borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.panel },
   photo: { width: "100%", height: "100%" },
   noPhoto: { alignItems: "center", justifyContent: "center" },
-  muted: { color: colors.muted },
-  name: { fontSize: 18, fontWeight: "600", color: colors.text, marginTop: 12 },
-  meta: { fontSize: 15, color: colors.muted, marginTop: 2 },
-  // Four buttons fit a phone: 4 x 64 + 3 x 20 = 316 px.
-  buttons: { flexDirection: "row", justifyContent: "center", gap: 20, marginTop: 16 },
-  round: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.background,
-  },
-  pressed: { opacity: 0.6 },
-  roundText: { fontSize: 26, color: colors.text },
+  whyButton: { position: "absolute", top: 10, right: 10 },
+  info: { alignSelf: "center", width: "100%", maxWidth: MAX_CARD_WIDTH, marginTop: space.md, gap: 2 },
+  eyebrowRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space.md },
+  eyebrow: { flexShrink: 1 },
+  // Two lines kept for every name, so the photo doesn't resize from card to card.
+  name: { minHeight: typography.heading.lineHeight * 2 },
+  buttons: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 28, marginTop: space.lg },
 });

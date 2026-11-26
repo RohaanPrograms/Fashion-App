@@ -5,6 +5,8 @@
 import type { ReactNode } from "react";
 import { Platform, StyleSheet, View, useWindowDimensions } from "react-native";
 
+import { colors } from "../theme";
+
 const PHONE_WIDTH = 430;
 
 export function PhoneFrame({ children }: { children: ReactNode }) {
@@ -18,14 +20,14 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
 }
 
 const s = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "#f3f4f6", alignItems: "center" },
+  backdrop: { flex: 1, backgroundColor: colors.panel, alignItems: "center" },
   phone: {
     flex: 1,
     width: PHONE_WIDTH,
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.paper,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: colors.line,
     overflow: "hidden",
   },
 });

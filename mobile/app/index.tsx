@@ -1,25 +1,19 @@
-// The first screen. While AuthContext finds or creates a session it shows a
-// spinner; then it sends the visitor on:
+// The first screen. While AuthContext finds or creates a session it shows the
+// start-up screen; then it sends the visitor on:
 //   signed in (guest or not)  -> the app
 //   couldn't start a session  -> the reason, with "Try again" and "Log in"
 //   signed out on purpose     -> the login screen
 import { Link, Redirect } from "expo-router";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { useAuth } from "../src/auth/AuthContext";
 import { styles } from "../src/theme";
+import { BootScreen } from "../src/ui/BootScreen";
 
 export default function Index() {
   const { user, loading, startupError, restoreOrStartGuest } = useAuth();
 
-  if (loading) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" />
-        <Text style={[styles.info, { marginTop: 16 }]}>Getting your feed ready…</Text>
-      </View>
-    );
-  }
+  if (loading) return <BootScreen />;
   if (user) return <Redirect href="/feed" />;
   if (startupError) {
     return (
