@@ -174,13 +174,57 @@ export function totalPrice(sel: Selection): number | null {
   return Math.round(prices.reduce((a, b) => a + b, 0) * 100) / 100;
 }
 
-/** Why the set can't be saved yet, in plain words; null when it can. */
-export function problem(sel: Selection, name: string): string | null {
+/** The builder's hint under the total: picks only (the set is named on the
+ *  review page). */
+export function piecesProblem(sel: Selection): string | null {
+  return chosen(sel).length < MIN_ITEMS ? "Pick at least 2 pieces." : null;
+}
+
+/** The review page's check on the name. */
+export function nameProblem(name: string): string | null {
   const trimmed = name.trim(); // the server ignores surrounding spaces too
-  if (trimmed.length === 0) return "Give the set a name.";
+  if (trimmed.length === 0) return "Give your set a name.";
   if (trimmed.length > MAX_NAME_LENGTH) return `Keep the name to ${MAX_NAME_LENGTH} characters or fewer.`;
-  if (chosen(sel).length < MIN_ITEMS) return "Pick at least 2 items, one per row.";
   return null;
+}
+
+/** Why the set can't be saved yet, in plain words; null when it can. The
+ *  pieces come first: you pick, then name it on the review page. */
+export function problem(sel: Selection, name: string): string | null {
+  return piecesProblem(sel) ?? nameProblem(name);
+}
+
+// --- The outfit strip and unsaved changes ------------------------------------------
+
+export type SlotStatus = "filled" | "empty" | "excluded";
+export type SlotState = { slot: Slot; status: SlotStatus; items: Product[] };
+
+/** The builder's outfit strip: one frame per row the wardrobe has something
+ *  for, head to toe, filled with its picks or empty. "excluded": the Bottom
+ *  frame while a full-body piece is picked, and Full body while a bottom is. */
+export function slotStatus(sel: Selection, rows: Record<Slot, Product[]>): SlotState[] {
+  return SLOT_ORDER.filter((slot) => rows[slot].length > 0).map((slot): SlotState => {
+    const picked = slot === "accessory" ? sel.accessory : sel[slot];
+    const items = Array.isArray(picked) ? picked : picked ? [picked] : [];
+    if (items.length > 0) return { slot, status: "filled", items };
+    const excluded = (slot === "bottom" && !!sel.full_body) || (slot === "full_body" && !!sel.bottom);
+    return { slot, status: excluded ? "excluded" : "empty", items };
+  });
+}
+
+type Draft = { name: string; selection: Selection };
+
+/** Has anything worth keeping changed since the builder opened? (For "Discard
+ *  this set?".) Spaces around the name, and the order accessories were picked
+ *  in, don't count; moving a piece to another row does. */
+export function isDirty(initial: Draft, current: Draft): boolean {
+  if (initial.name.trim() !== current.name.trim()) return true;
+  const key = (sel: Selection) =>
+    chosenWithSlots(sel)
+      .map(([p, slot]) => `${slot}:${p.id}`)
+      .sort()
+      .join("|");
+  return key(initial.selection) !== key(current.selection);
 }
 
 // --- Editing a saved set ---------------------------------------------------------

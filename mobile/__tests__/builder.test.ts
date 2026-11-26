@@ -5,7 +5,11 @@ import type { Product } from "../src/api/client";
 import {
   MAX_NAME_LENGTH,
   groupBySlot,
+  isDirty,
+  nameProblem,
+  piecesProblem,
   problem,
+  slotStatus,
   selectedIds,
   slotOf,
   toggle,
@@ -88,9 +92,10 @@ test("the total adds the known prices, like the server does", () => {
   expect(totalPrice({})).toBeNull();
 });
 
-test("what's stopping the save, in plain words", () => {
-  expect(problem({ top: tee, bottom: jeans }, "  ")).toBe("Give the set a name.");
-  expect(problem({ top: tee }, "Friday")).toBe("Pick at least 2 items, one per row.");
+test("what's stopping the save, in plain words: the pieces first, then the name", () => {
+  expect(problem({ top: tee }, "  ")).toBe("Pick at least 2 pieces.");
+  expect(problem({ top: tee, bottom: jeans }, "  ")).toBe("Give your set a name.");
+  expect(problem({ top: tee }, "Friday")).toBe("Pick at least 2 pieces.");
   expect(problem({ top: tee, bottom: jeans }, "Friday")).toBeNull();
 });
 
@@ -334,4 +339,71 @@ test("the review groups the picks head to toe, leaving out empty rows", () => {
 
 test("one accessory is labelled in the singular", () => {
   expect(reviewGroups(toggle({}, tote)).map((g) => g.label)).toEqual(["Accessory"]);
+});
+
+// --- The builder screen and the review page (visual polish pass) ----------------
+
+const pendant = product("pendant", "Accessories", 5, "Necklace");
+const signet = product("signet", "Accessories", 5, "Ring");
+
+test("the builder's hint is only about pieces; the name waits for the review page", () => {
+  expect(piecesProblem({})).toBe("Pick at least 2 pieces.");
+  expect(piecesProblem({ top: tee })).toBe("Pick at least 2 pieces.");
+  expect(piecesProblem({ top: tee, bottom: jeans })).toBeNull();
+  expect(piecesProblem({ top: tee, accessory: [bag] })).toBeNull();
+});
+
+test("the review page's name check", () => {
+  expect(nameProblem("")).toBe("Give your set a name.");
+  expect(nameProblem("   ")).toBe("Give your set a name.");
+  expect(nameProblem("Friday")).toBeNull();
+  expect(nameProblem("x".repeat(MAX_NAME_LENGTH))).toBeNull();
+  expect(nameProblem("x".repeat(MAX_NAME_LENGTH + 1))).toBe("Keep the name to 60 characters or fewer.");
+});
+
+test("the outfit strip: one frame per row the wardrobe has something for, head to toe", () => {
+  const rows = groupBySlot([boots, bag, jeans, tee, dress]); // nothing for the Layer row
+  expect(slotStatus({}, rows).map((st) => st.slot)).toEqual(["top", "full_body", "bottom", "shoes", "accessory"]);
+});
+
+test("filled frames carry their picks; the others are empty", () => {
+  const rows = groupBySlot([tee, jeans, boots, bag]);
+  expect(slotStatus({ top: tee, accessory: [bag] }, rows)).toEqual([
+    { slot: "top", status: "filled", items: [tee] },
+    { slot: "bottom", status: "empty", items: [] },
+    { slot: "shoes", status: "empty", items: [] },
+    { slot: "accessory", status: "filled", items: [bag] },
+  ]);
+});
+
+test("a dress fades the Bottom frame, and a bottom fades the Full body frame", () => {
+  const rows = groupBySlot([tee, jeans, dress]);
+  expect(slotStatus({ full_body: dress }, rows).find((st) => st.slot === "bottom")?.status).toBe("excluded");
+  expect(slotStatus({ bottom: jeans }, rows).find((st) => st.slot === "full_body")?.status).toBe("excluded");
+  expect(slotStatus({ full_body: dress }, rows).find((st) => st.slot === "top")?.status).toBe("empty");
+});
+
+test("unsaved changes: a real change to the picks or the name counts", () => {
+  const start = { name: "Friday", selection: { top: tee, bottom: jeans } as Selection };
+  expect(isDirty(start, { name: "Friday", selection: { top: tee, bottom: jeans } })).toBe(false);
+  expect(isDirty(start, { name: "Saturday", selection: start.selection })).toBe(true);
+  expect(isDirty(start, { name: "Friday", selection: { top: tee } })).toBe(true);
+  expect(isDirty(start, { name: "Friday", selection: { top: shirt, bottom: jeans } })).toBe(true);
+});
+
+test("but not spaces around the name, or the order accessories were picked in", () => {
+  const start = { name: "Friday", selection: { top: tee, accessory: [pendant, signet] } as Selection };
+  expect(isDirty(start, { name: "  Friday ", selection: { top: tee, accessory: [signet, pendant] } })).toBe(false);
+});
+
+test("the same piece moved to another row (a jumper from Top to Layer) is a change", () => {
+  const jumper = product("jumper", "Garment Upper body", 25, "Sweater");
+  expect(isDirty({ name: "x", selection: { top: jumper } }, { name: "x", selection: { layer: jumper } })).toBe(true);
+});
+
+test("a new, empty set has nothing to lose until something is picked or named", () => {
+  const empty = { name: "", selection: {} as Selection };
+  expect(isDirty(empty, empty)).toBe(false);
+  expect(isDirty(empty, { name: "", selection: { top: tee } })).toBe(true);
+  expect(isDirty(empty, { name: "Fri", selection: {} })).toBe(true);
 });
