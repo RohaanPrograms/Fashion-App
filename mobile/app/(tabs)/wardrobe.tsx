@@ -18,6 +18,7 @@ import { ConfirmButton } from "../../src/components/ConfirmButton";
 import { CurrencyPicker } from "../../src/components/CurrencyPicker";
 import { ProductTile } from "../../src/components/ProductTile";
 import { WardrobeFilters } from "../../src/components/WardrobeFilters";
+import { clearNewLikes } from "../../src/feed/newLikes";
 import { bumpFeedReset } from "../../src/feed/resetSignal";
 import { colors, styles } from "../../src/theme";
 import { NO_WARDROBE_FILTER, applyFilter, type WardrobeFilter } from "../../src/wardrobe/filters";
@@ -55,6 +56,7 @@ export default function Wardrobe() {
   }, []);
   useFocusEffect(
     useCallback(() => {
+      clearNewLikes(); // the Wardrobe tab's badge: seen
       void load();
     }, [load])
   );

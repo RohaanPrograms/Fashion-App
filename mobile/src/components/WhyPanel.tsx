@@ -1,19 +1,32 @@
 // The ⓘ panel, drawn over the bottom of the card's photo: what the garment
 // is, then why the model put it in your feed. Labels follow the landing
-// page's style: small capitals after a short pink rule.
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+// page's style: small capitals after a short pink rule. It rises 12 px as it
+// fades in; with "reduce motion" on, it only fades.
+import { useEffect, useRef } from "react";
+import { Animated, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import type { Product, Reason } from "../api/client";
 import { aboutPiece, explainReason } from "../feed/reason";
 import { colors, radius, space, typography } from "../theme";
+import { motion, nativeDriver, useReducedMotion } from "../ui/motion";
 
 type Props = { product: Product; reason: Reason; likesNeeded: number };
 
 export function WhyPanel({ product, reason, likesNeeded }: Props) {
   const about = aboutPiece(product);
   const why = explainReason(reason, likesNeeded);
+  const reduced = useReducedMotion();
+  const shown = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(shown, { toValue: 1, duration: motion.base, easing: motion.enter, useNativeDriver: nativeDriver }).start();
+  }, [shown]);
+  const rise = shown.interpolate({ inputRange: [0, 1], outputRange: [12, 0] });
+
   return (
-    <View style={s.panel} accessibilityLiveRegion="polite">
+    <Animated.View
+      style={[s.panel, { opacity: shown }, !reduced && { transform: [{ translateY: rise }] }]}
+      accessibilityLiveRegion="polite"
+    >
       {/* Scrolls if a long description doesn't fit over a short photo. */}
       <ScrollView contentContainerStyle={s.content}>
         <Label>About this piece</Label>
@@ -26,7 +39,7 @@ export function WhyPanel({ product, reason, likesNeeded }: Props) {
         <Text style={s.headline}>{why.headline}</Text>
         <Text style={s.detail}>{why.detail}</Text>
       </ScrollView>
-    </View>
+    </Animated.View>
   );
 }
 

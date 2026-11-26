@@ -12,6 +12,7 @@ import type { ColorValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "../../src/auth/AuthContext";
+import { badgeText, useNewLikes } from "../../src/feed/newLikes";
 import { colors, typography } from "../../src/theme";
 import { BootScreen } from "../../src/ui/BootScreen";
 import type { IconName } from "../../src/ui/IconButton";
@@ -30,6 +31,7 @@ function tabIcon(on: IconName, off: IconName) {
 export default function TabLayout() {
   const { loading } = useAuth();
   const insets = useSafeAreaInsets();
+  const newLikes = useNewLikes(); // likes since the Wardrobe was last opened: its pink badge
 
   // On a reload the tabs open before the saved session has been checked (the
   // root gate lets them, so the address isn't lost). Wait here until we know
@@ -51,7 +53,15 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen name="feed" options={{ title: "Feed", tabBarIcon: tabIcon("albums", "albums-outline") }} />
-      <Tabs.Screen name="wardrobe" options={{ title: "Wardrobe", tabBarIcon: tabIcon("shirt", "shirt-outline") }} />
+      <Tabs.Screen
+        name="wardrobe"
+        options={{
+          title: "Wardrobe",
+          tabBarIcon: tabIcon("shirt", "shirt-outline"),
+          tabBarBadge: badgeText(newLikes),
+          tabBarBadgeStyle: { backgroundColor: colors.accent, color: colors.accentInk, fontSize: 11, fontWeight: "700" },
+        }}
+      />
       {/* The file matches the server's /v1/outfits; visitors see "Sets". */}
       <Tabs.Screen name="outfits" options={{ title: "Sets", tabBarIcon: tabIcon("layers", "layers-outline") }} />
     </Tabs>

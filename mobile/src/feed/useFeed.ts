@@ -9,6 +9,8 @@
 //                 remain stays silent, because the next swipe asks again
 //   onSwipeError  a swipe didn't save even after the automatic retry; the
 //                 screen shows a toast with a Retry that re-sends it
+//   onPersonalised  the 3rd like is saved and the first batch picked for
+//                 the visitor's taste has arrived (once, not on a reload)
 import { Image } from "expo-image";
 import { useEffect, useRef, useState } from "react";
 
@@ -17,6 +19,7 @@ import { friendlyError } from "../api/errors";
 import { withOneRetry } from "../api/retry";
 import { useAuth } from "../auth/AuthContext";
 import { NO_PICKS, samePicks, type Picks } from "./filters";
+import { bumpNewLikes } from "./newLikes";
 import { afterLike, mergeProgress, progressFrom, type Progress } from "./progress";
 import {
   advance,
@@ -27,6 +30,7 @@ import {
   excludeIdsForReplace,
   replaceUpcoming,
   shouldPrefetch,
+  upcomingCard,
   type FeedQueue,
 } from "./queue";
 import { useFeedResetVersion } from "./resetSignal";
@@ -38,6 +42,8 @@ type LoadMode = "reset" | "append" | "replace";
 export type FeedHandlers = {
   /** A swipe didn't save. `message` is already friendly; `retry` sends it again. */
   onSwipeError?: (message: string, retry: () => void) => void;
+  /** The feed has just turned personal. */
+  onPersonalised?: () => void;
 };
 
 function prefetchPhotos(items: FeedItem[]) {
@@ -104,6 +110,7 @@ export function useFeed(handlers: FeedHandlers = {}) {
       setProgress(mergeProgress(progressRef.current, progressFrom(res)));
       prefetchPhotos(res.items.slice(0, 3));
       setLoadError(null);
+      if (mode === "replace") handlersRef.current.onPersonalised?.();
     } catch (err) {
       if (mine === generation.current) setLoadError(friendlyError(err, "Couldn't load your feed."));
     } finally {
@@ -118,6 +125,7 @@ export function useFeed(handlers: FeedHandlers = {}) {
     try {
       const token = await getValidToken();
       await withOneRetry(() => api.interact(token, id, type));
+      if (type === "like") bumpNewLikes(); // the Wardrobe tab's badge
     } catch (err) {
       handlersRef.current.onSwipeError?.(
         friendlyError(err, "Check your connection and try again."),
@@ -195,6 +203,7 @@ export function useFeed(handlers: FeedHandlers = {}) {
 
   return {
     card: currentCard(queue),
+    nextCard: upcomingCard(queue),
     progress,
     loadError,
     exhausted: queue.exhausted && currentCard(queue) === null,

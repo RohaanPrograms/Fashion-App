@@ -7,6 +7,7 @@ import { useCallback } from "react";
 import { api } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { useAuth } from "../auth/AuthContext";
+import { clearNewLikes } from "../feed/newLikes";
 import { bumpFeedReset } from "../feed/resetSignal";
 import { useConfirm } from "../ui/dialog/ConfirmProvider";
 import { useToast } from "../ui/toast/ToastProvider";
@@ -29,6 +30,7 @@ export function useStartOver(): () => Promise<boolean> {
       const token = await getValidToken();
       await api.startOver(token);
       bumpFeedReset(); // the Feed tab starts again
+      clearNewLikes();
       toast.show({ kind: "success", message: "Started over. Your feed is back to best-sellers." });
       return true;
     } catch (err) {

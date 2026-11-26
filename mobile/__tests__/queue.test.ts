@@ -13,6 +13,7 @@ import {
   excludeIdsForReplace,
   replaceUpcoming,
   shouldPrefetch,
+  upcomingCard,
   type FeedQueue,
 } from "../src/feed/queue";
 
@@ -86,4 +87,10 @@ test("replaceUpcoming keeps what was seen and the card on screen, swaps the rest
   expect(ids(q)).toEqual(["c1", "c2", "c3", "c4", "p1", "p2"]);
   expect(q.position).toBe(3);
   expect(currentCard(q)?.product.id).toBe("c4");
+});
+
+test("the card after the one on screen (drawn underneath it in the stack); none at the end", () => {
+  expect(upcomingCard(at(0))?.product.id).toBe("c2");
+  expect(upcomingCard(at(9))).toBeNull();
+  expect(upcomingCard(emptyQueue)).toBeNull();
 });

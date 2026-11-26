@@ -1,11 +1,15 @@
-// The swipe feed: the wordmark and progress dots, the filter buttons, then
-// one card at a time, and ✕ ↷ ♥ underneath. Every ♥ also lands in the wardrobe.
+// The swipe feed: the wordmark and progress dots, the filter buttons, the
+// card stack, and ✕ ↷ ♥ underneath. Every ♥ also lands in the wardrobe.
 //
-// The middle of the screen (the "stage") is measured once, and the card, its
-// loading skeleton, and the empty or error states all fill that same space,
-// so switching between them never moves anything else.
-import { useState } from "react";
-import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
+// Three ways to decide, all ending in the same fly-off animation: drag the
+// card, press a button, or (on a computer) press ← ↓ →.
+//
+// The middle of the screen (the "stage") is measured once, and the cards,
+// their loading skeleton, and the empty or error states all fill that same
+// space, so switching between them never moves anything else.
+import { useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { Swipe } from "../../src/api/client";
@@ -16,9 +20,12 @@ import { ActionBar } from "../../src/feed/ActionBar";
 import { CardSkeleton } from "../../src/feed/CardSkeleton";
 import { FeedHeader } from "../../src/feed/FeedHeader";
 import { NO_PICKS, exhaustedCopy } from "../../src/feed/filters";
+import { keyAction } from "../../src/feed/keyboard";
+import { SwipeDeck, SwipeStamps, type SwipeDeckHandle } from "../../src/feed/SwipeDeck";
 import { useFeed } from "../../src/feed/useFeed";
 import { colors, space } from "../../src/theme";
 import { EmptyState, ErrorState } from "../../src/ui/EmptyState";
+import { isOverlayOpen } from "../../src/ui/overlays";
 import { useToast, useToastOffset } from "../../src/ui/toast/ToastProvider";
 import { useDelayedFlag } from "../../src/ui/useDelayedFlag";
 import { useStartOver } from "../../src/wardrobe/useStartOver";
@@ -34,9 +41,13 @@ export default function Feed() {
   const feed = useFeed({
     onSwipeError: (message, retry) =>
       toast.show({ kind: "error", message: `That swipe didn't save. ${message}`, action: { label: "Retry", onPress: retry } }),
+    onPersonalised: () =>
+      toast.show({ kind: "success", message: "Your feed is personalised now. Every card is picked for your taste." }),
   });
   const { card } = feed;
+  const deck = useRef<SwipeDeckHandle>(null);
   const [whyOpen, setWhyOpen] = useState(false);
+  const [likePulse, setLikePulse] = useState(0);
   const [stage, setStage] = useState({ width: 0, height: 0 });
 
   const loading = !card && !feed.exhausted && !feed.loadError;
@@ -47,23 +58,59 @@ export default function Feed() {
     setStage((s) => (s.width === width && s.height === height ? s : { width, height }));
   }
 
-  function swipe(type: Swipe) {
-    setWhyOpen(false); // the next card starts with the panel closed
-    void feed.swipe(type);
-  }
+  // Buttons and keys: fly the top card off; the deck reports back below.
+  const act = useCallback((type: Swipe) => deck.current?.swipe(type), []);
+
+  // Keyboard shortcuts while the Feed tab is open (computers only).
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== "web" || typeof window === "undefined") return;
+      function onKey(e: KeyboardEvent) {
+        const el = document.activeElement as HTMLElement | null;
+        const typing = !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+        const action = keyAction(
+          e.key,
+          { alt: e.altKey, ctrl: e.ctrlKey, meta: e.metaKey },
+          { typing, overlayOpen: isOverlayOpen() }
+        );
+        if (!action) return;
+        e.preventDefault();
+        if (action === "details") setWhyOpen((open) => !open);
+        else act(action);
+      }
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }, [act])
+  );
 
   let body = null;
   if (card) {
     body = (
-      <ProductCard
-        key={card.product.id}
-        product={card.product}
+      <SwipeDeck
+        ref={deck}
+        top={card}
+        next={feed.nextCard}
         space={stage}
-        onToggleWhy={() => setWhyOpen((open) => !open)}
-        whyOpen={whyOpen}
-      >
-        <WhyPanel product={card.product} reason={card.reason} likesNeeded={feed.progress?.likesNeeded ?? 0} />
-      </ProductCard>
+        onDecide={(type) => {
+          setWhyOpen(false); // the next card starts with the panel closed
+          if (type === "like") setLikePulse((n) => n + 1);
+        }}
+        onSwipe={(type) => void feed.swipe(type)}
+        renderCard={(item, isTop, stamps, reveal) => (
+          <ProductCard
+            product={item.product}
+            space={stage}
+            onToggleWhy={isTop ? () => setWhyOpen((open) => !open) : undefined}
+            whyOpen={isTop && whyOpen}
+            overlay={stamps ? <SwipeStamps stamps={stamps} /> : null}
+            textOpacity={reveal}
+          >
+            {isTop && (
+              <WhyPanel product={item.product} reason={item.reason} likesNeeded={feed.progress?.likesNeeded ?? 0} />
+            )}
+          </ProductCard>
+        )}
+      />
     );
   } else if (feed.exhausted) {
     const copy = exhaustedCopy(feed.filter, feed.options);
@@ -102,9 +149,10 @@ export default function Feed() {
       {(card || loading) && (
         <ActionBar
           disabled={!card}
-          onDislike={() => swipe("dislike")}
-          onSkip={() => swipe("skip")}
-          onLike={() => swipe("like")}
+          likePulse={likePulse}
+          onDislike={() => act("dislike")}
+          onSkip={() => act("skip")}
+          onLike={() => act("like")}
         />
       )}
     </SafeAreaView>

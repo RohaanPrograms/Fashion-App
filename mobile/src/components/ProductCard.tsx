@@ -6,7 +6,7 @@
 // Deliberately "presentational": it only draws what it's given and reports
 // taps. It knows nothing about the network, batches or gestures.
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
 
 import type { Product } from "../api/client";
 import { usePriceFormatter } from "../currencyStore";
@@ -21,10 +21,13 @@ type Props = {
   onToggleWhy?: () => void;
   whyOpen?: boolean;
   overlay?: ReactNode; // drawn on the photo (the LIKE / NOPE stamps while dragging)
+  // How visible the text is (0 to 1): the card underneath in the stack fades
+  // its words in as the top card is pulled away. Fully visible if not given.
+  textOpacity?: Animated.AnimatedInterpolation<number> | Animated.Value | null;
   children?: ReactNode; // the ⓘ panel, drawn over the photo when open
 };
 
-export function ProductCard({ product, space: area, onToggleWhy, whyOpen = false, overlay, children }: Props) {
+export function ProductCard({ product, space: area, onToggleWhy, whyOpen = false, overlay, textOpacity, children }: Props) {
   const price = usePriceFormatter(); // in the chosen currency, "≈" if converted
   const photo = cardPhotoSize(area);
   if (photo.height <= 0) return null; // not measured yet
@@ -54,7 +57,7 @@ export function ProductCard({ product, space: area, onToggleWhy, whyOpen = false
         )}
       </View>
 
-      <View style={s.info}>
+      <Animated.View style={[s.info, textOpacity ? { opacity: textOpacity } : null]}>
         <View style={s.eyebrowRow}>
           <Text style={[typography.eyebrow, s.eyebrow]} numberOfLines={1}>
             {eyebrow}
@@ -64,7 +67,7 @@ export function ProductCard({ product, space: area, onToggleWhy, whyOpen = false
         <Text style={typography.heading} numberOfLines={2}>
           {product.name}
         </Text>
-      </View>
+      </Animated.View>
     </View>
   );
 }

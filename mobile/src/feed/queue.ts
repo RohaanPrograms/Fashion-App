@@ -26,6 +26,11 @@ export function currentCard(q: FeedQueue): FeedItem | null {
   return q.items[q.position] ?? null;
 }
 
+/** The card after the one on screen: drawn underneath it, ready to be revealed. */
+export function upcomingCard(q: FeedQueue): FeedItem | null {
+  return q.items[q.position + 1] ?? null;
+}
+
 export function cardsLeft(q: FeedQueue): number {
   return q.items.length - q.position;
 }
