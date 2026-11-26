@@ -2,7 +2,7 @@
 // start-up screen; then it sends the visitor on:
 //   signed in (guest or not)  -> the app
 //   couldn't start a session  -> the reason, with "Try again" and "Log in"
-//   signed out on purpose     -> the login screen
+//   signed out on purpose     -> the welcome screen (guest, log in or sign up)
 import { Redirect, useRouter } from "expo-router";
 import { View } from "react-native";
 
@@ -31,5 +31,5 @@ export default function Index() {
       </View>
     );
   }
-  return <Redirect href="/login" />;
+  return <Redirect href="/welcome" />;
 }

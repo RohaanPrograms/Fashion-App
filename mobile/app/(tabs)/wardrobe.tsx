@@ -3,7 +3,8 @@
 //
 //   × on a tile    removes it at once, with "Removed … · Undo" (Undo likes it
 //                  again). It still counts towards your taste.
-//   ⋯ menu         currency, Save your wardrobe / Log out, and Start over
+//   ⋯ menu         currency, Save your wardrobe, Log out, and Start over
+//   Log out        also at the bottom of the page; a guest is warned first
 //                  (which asks first, in a dialog: it can't be undone)
 //   Filter         narrows the grid by category, type, colour and pattern
 //                  (src/wardrobe/filters.ts)
@@ -15,6 +16,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { api, type Product } from "../../src/api/client";
 import { friendlyError } from "../../src/api/errors";
 import { useAuth } from "../../src/auth/AuthContext";
+import { useLogOut } from "../../src/auth/useLogOut";
+import { Button } from "../../src/ui/Button";
 import { ProductTile } from "../../src/components/ProductTile";
 import { WardrobeFilters } from "../../src/components/WardrobeFilters";
 import { DEFAULT_CURRENCY } from "../../src/currency";
@@ -41,7 +44,8 @@ const MAX_WIDTH = 430;
 
 export default function Wardrobe() {
   usePageTitle("Wardrobe");
-  const { getValidToken, user, signOut } = useAuth();
+  const { getValidToken, user } = useAuth();
+  const logOut = useLogOut();
   const router = useRouter();
   const toast = useToast();
   const startOver = useStartOver();
@@ -117,9 +121,15 @@ export default function Wardrobe() {
       icon: "cash-outline",
       onPress: () => setCurrencyOpen(true),
     },
-    user?.is_anonymous
-      ? { label: "Save your wardrobe with an email", icon: "mail-outline", onPress: () => router.push("/save") }
-      : { label: "Log out", icon: "log-out-outline", note: user?.email ? `Signed in as ${user.email}` : undefined, onPress: () => void signOut() },
+    ...(user?.is_anonymous
+      ? [{ label: "Save your wardrobe with an email", icon: "mail-outline" as const, onPress: () => router.push("/save") }]
+      : []),
+    {
+      label: "Log out",
+      icon: "log-out-outline",
+      note: user?.email ? `Signed in as ${user.email}` : "You're browsing as a guest",
+      onPress: () => void logOut(),
+    },
     {
       label: "Start over…",
       icon: "refresh-outline",
@@ -188,6 +198,12 @@ export default function Wardrobe() {
           </View>
         }
         ListEmptyComponent={<View style={s.empty}>{empty}</View>}
+        ListFooterComponent={
+          <View style={s.footer}>
+            <Text style={typography.meta}>{user?.email ? `Signed in as ${user.email}` : "Browsing as a guest"}</Text>
+            <Button label="Log out" icon="log-out-outline" variant="secondary" size="sm" onPress={() => void logOut()} />
+          </View>
+        }
         renderItem={({ item }) => <ProductTile product={item} width={tileWidth} onRemove={() => void remove(item)} />}
       />
       <CurrencyDialog visible={currencyOpen} onClose={() => setCurrencyOpen(false)} />
@@ -201,5 +217,6 @@ const s = StyleSheet.create({
   titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { flexDirection: "row", alignItems: "baseline", gap: space.md },
   empty: { flex: 1, justifyContent: "center", paddingVertical: space.xxl },
+  footer: { alignItems: "center", gap: space.sm, paddingTop: space.xl, paddingBottom: space.lg },
   skeletonGrid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
 });
