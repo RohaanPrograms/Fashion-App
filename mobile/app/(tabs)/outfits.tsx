@@ -16,10 +16,12 @@ import { useConfirm } from "../../src/ui/dialog/ConfirmProvider";
 import { EmptyState, ErrorState } from "../../src/ui/EmptyState";
 import { useToast } from "../../src/ui/toast/ToastProvider";
 import { useDelayedFlag } from "../../src/ui/useDelayedFlag";
+import { usePageTitle } from "../../src/ui/usePageTitle";
 
 const MAX_WIDTH = 430; // phone width; a centred column on desktop
 
 export default function Outfits() {
+  usePageTitle("Sets");
   const { getValidToken } = useAuth();
   const router = useRouter();
   const confirm = useConfirm();

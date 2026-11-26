@@ -26,6 +26,7 @@ import { Menu, type MenuItem } from "../../src/ui/Menu";
 import { TileSkeleton } from "../../src/ui/TileSkeleton";
 import { useToast } from "../../src/ui/toast/ToastProvider";
 import { useDelayedFlag } from "../../src/ui/useDelayedFlag";
+import { usePageTitle } from "../../src/ui/usePageTitle";
 import { CurrencyDialog, currencySymbol } from "../../src/wardrobe/CurrencyDialog";
 import { NO_WARDROBE_FILTER, applyFilter, type WardrobeFilter } from "../../src/wardrobe/filters";
 import { GuestNote } from "../../src/wardrobe/GuestNote";
@@ -39,6 +40,7 @@ const PADDING = 16;
 const MAX_WIDTH = 430;
 
 export default function Wardrobe() {
+  usePageTitle("Wardrobe");
   const { getValidToken, user, signOut } = useAuth();
   const router = useRouter();
   const toast = useToast();

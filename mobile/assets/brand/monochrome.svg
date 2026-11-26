@@ -1,0 +1,5 @@
+<!-- Android 13+ themed icon: one colour on transparent (the system tints it). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <path fill="#FFFFFF" d="M 340 252 L 700 252 L 700 384 L 684 384 Q 676 318 610 318 L 478 318 L 478 470 L 586 470 Q 606 470 610 440 L 624 440 L 624 566 L 610 566 Q 606 536 586 536 L 478 536 L 478 724 Q 482 744 520 746 L 540 746 L 540 772 L 316 772 L 316 746 L 336 746 Q 388 744 392 724 L 392 346 Q 388 322 340 320 Z"/>
+  <circle cx="652" cy="732" r="40" fill="#FFFFFF"/>
+</svg>

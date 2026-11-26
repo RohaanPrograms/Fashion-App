@@ -30,6 +30,7 @@ import { Skeleton } from "../ui/Skeleton";
 import { TileSkeleton } from "../ui/TileSkeleton";
 import { useToast } from "../ui/toast/ToastProvider";
 import { useDelayedFlag } from "../ui/useDelayedFlag";
+import { usePageTitle } from "../ui/usePageTitle";
 import {
   MAX_NAME_LENGTH,
   SLOT_LABELS,
@@ -88,6 +89,7 @@ export function BuilderScreen({ outfitId }: { outfitId?: string }) {
   const scroll = useRef<ScrollView>(null);
   const rowY = useRef<Partial<Record<Slot, number>>>({});
   const showSkeleton = useDelayedFlag(choices === null && !loadError && !missing);
+  usePageTitle(reviewing ? "Review your set" : editing ? "Edit set" : "New set");
 
   async function load() {
     setLoadError(null);

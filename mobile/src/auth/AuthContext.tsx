@@ -60,6 +60,10 @@ type AuthContextValue = {
   loading: boolean;
   /** Why the app couldn't start a session (offline, guest limit…), or null. */
   startupError: string | null;
+  /** true once a session ended because the server refused it (not a log-out,
+   *  not a dropped connection): the login screen says so instead of
+   *  "Welcome back". Cleared by any new session. */
+  sessionEnded: boolean;
   /** Reuse the saved session, or start a new guest. Also "Try again". */
   restoreOrStartGuest: () => Promise<void>;
   /** The login screen's "Continue as a guest": forget the log-out, start a guest. */
@@ -82,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserOut | null>(null);
   const [loading, setLoading] = useState(true);
   const [startupError, setStartupError] = useState<string | null>(null);
+  const [sessionEnded, setSessionEnded] = useState(false);
 
   // The session lives in a ref, not state, because async code below needs to
   // read the CURRENT value. A state variable captured inside an async function
@@ -94,6 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function storeSession(session: StoredSession) {
     sessionRef.current = session;
+    setSessionEnded(false);
     await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(session));
     await AsyncStorage.removeItem(SIGNED_OUT_KEY); // signed in again: forget the log-out
   }
@@ -123,7 +129,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         // Backend rejected the refresh token: the session is really over.
         // A network blip is not, so leave that session intact.
-        if (!isNetworkError(err)) await clearSession();
+        if (!isNetworkError(err)) {
+          await clearSession();
+          setSessionEnded(true);
+        }
         throw err;
       } finally {
         refreshInFlight.current = null;
@@ -242,6 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         loading,
         startupError,
+        sessionEnded,
         restoreOrStartGuest,
         continueAsGuest,
         signIn,

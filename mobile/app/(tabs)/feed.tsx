@@ -28,6 +28,7 @@ import { EmptyState, ErrorState } from "../../src/ui/EmptyState";
 import { isOverlayOpen } from "../../src/ui/overlays";
 import { useToast, useToastOffset } from "../../src/ui/toast/ToastProvider";
 import { useDelayedFlag } from "../../src/ui/useDelayedFlag";
+import { usePageTitle } from "../../src/ui/usePageTitle";
 import { useStartOver } from "../../src/wardrobe/useStartOver";
 
 // The ✕ ↷ ♥ bar's height (64 px buttons, 12 px above, 4 below) plus the
@@ -35,6 +36,7 @@ import { useStartOver } from "../../src/wardrobe/useStartOver";
 const ACTION_BAR_HEIGHT = 88;
 
 export default function Feed() {
+  usePageTitle("Feed");
   const toast = useToast();
   useToastOffset(ACTION_BAR_HEIGHT);
   const startOver = useStartOver();
