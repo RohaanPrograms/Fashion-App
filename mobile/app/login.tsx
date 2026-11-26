@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 
+import { friendlyError } from "../src/api/errors";
 import { useAuth } from "../src/auth/AuthContext";
 import { colors, styles } from "../src/theme";
 
@@ -33,8 +34,8 @@ export default function Login() {
     try {
       await signIn(email.trim(), password);
       router.replace("/"); // the first screen sends a signed-in user into the app
-    } catch (e: any) {
-      setError(e?.detail ?? "Something went wrong. Please try again.");
+    } catch (e) {
+      setError(friendlyError(e, "Something went wrong. Please try again."));
     } finally {
       setSubmitting(false);
     }

@@ -62,7 +62,22 @@ export function picksSummary(picks: Picks, options: CategoryOption[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-export function exhaustedMessage(picks: Picks, options: CategoryOption[]): string {
-  if (picks.length === 0) return "You've seen the whole catalogue. Start over from the Wardrobe tab.";
-  return `You've seen all the ${picksSummary(picks, options).toLowerCase()}. Change the filter, or pick All.`;
+/** What the feed says when it runs out of cards, and the way back: within a
+ *  filter, show everything; with no filter, start over. */
+export type ExhaustedCopy = { title: string; message: string; action: "show-everything" | "start-over" };
+
+export function exhaustedCopy(picks: Picks, options: CategoryOption[]): ExhaustedCopy {
+  if (picks.length === 0) {
+    return {
+      title: "You've seen everything",
+      message: "That's the whole catalogue. Start over to see it again from the best-sellers.",
+      action: "start-over",
+    };
+  }
+  const what = picksSummary(picks, options).toLowerCase();
+  return {
+    title: `No more ${what}`,
+    message: `You've seen all the ${what} for now. Show everything, or pick other types.`,
+    action: "show-everything",
+  };
 }

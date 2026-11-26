@@ -19,7 +19,8 @@ import {
   useWindowDimensions,
 } from "react-native";
 
-import { api, type ApiError, type Product } from "../api/client";
+import { api, type Product } from "../api/client";
+import { friendlyError } from "../api/errors";
 import { useAuth } from "../auth/AuthContext";
 import { ProductTile } from "../components/ProductTile";
 import { usePriceFormatter } from "../currencyStore";
@@ -88,7 +89,7 @@ export function BuilderScreen({ outfitId }: { outfitId?: string }) {
         setSelection(selectionFromOutfit(outfit));
         setChoices(withSetItems(wardrobe, outfit));
       } catch (err) {
-        setError((err as ApiError).detail ?? "Couldn't load your wardrobe.");
+        setError(friendlyError(err, "Couldn't load your wardrobe."));
       }
     })();
   }, [loading, outfitId]);
@@ -116,7 +117,7 @@ export function BuilderScreen({ outfitId }: { outfitId?: string }) {
       else await api.createOutfit(token, name.trim(), ids, slots);
       done();
     } catch (err) {
-      setError((err as ApiError).detail ?? "Couldn't save the set.");
+      setError(friendlyError(err, "Couldn't save the set."));
     } finally {
       setSaving(false);
     }

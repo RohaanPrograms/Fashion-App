@@ -19,6 +19,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "../src/auth/AuthContext";
 import { PhoneFrame } from "../src/components/PhoneFrame";
 import { colors, fonts } from "../src/theme";
+import { ConfirmProvider } from "../src/ui/dialog/ConfirmProvider";
+import { ToastProvider } from "../src/ui/toast/ToastProvider";
 import { installWebStyles } from "../src/ui/webStyles";
 
 // Page-wide browser rules (the keyboard focus ring), added once at start-up.
@@ -56,7 +58,14 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AuthProvider>
         <PhoneFrame>
-          <RootNavigator />
+          {/* Inside the frame, so on a desktop toasts and dialogs belong to
+              the phone column. Any screen can show a toast (useToast) or ask
+              "are you sure?" (useConfirm). */}
+          <ToastProvider>
+            <ConfirmProvider>
+              <RootNavigator />
+            </ConfirmProvider>
+          </ToastProvider>
         </PhoneFrame>
       </AuthProvider>
     </SafeAreaProvider>

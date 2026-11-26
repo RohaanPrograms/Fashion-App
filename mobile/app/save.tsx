@@ -20,7 +20,7 @@ import {
   View,
 } from "react-native";
 
-import type { ApiError } from "../src/api/client";
+import { friendlyError } from "../src/api/errors";
 import { useAuth } from "../src/auth/AuthContext";
 import { colors, styles } from "../src/theme";
 
@@ -54,7 +54,7 @@ export default function Save() {
     try {
       await step();
     } catch (e) {
-      setError((e as ApiError)?.detail ?? "Something went wrong. Please try again.");
+      setError(friendlyError(e, "Something went wrong. Please try again."));
     } finally {
       setBusy(false);
     }

@@ -6,7 +6,8 @@ import { useCallback, useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { api, type ApiError, type Outfit } from "../../src/api/client";
+import { api, type Outfit } from "../../src/api/client";
+import { friendlyError } from "../../src/api/errors";
 import { useAuth } from "../../src/auth/AuthContext";
 import { ConfirmButton } from "../../src/components/ConfirmButton";
 import { ProductTile } from "../../src/components/ProductTile";
@@ -30,7 +31,7 @@ export default function Outfits() {
       setOutfits((await api.outfits(token)).outfits);
       setError(null);
     } catch (err) {
-      setError((err as ApiError).detail ?? "Couldn't load your sets.");
+      setError(friendlyError(err, "Couldn't load your sets."));
     }
   }, []);
   useFocusEffect(
@@ -46,7 +47,7 @@ export default function Outfits() {
       await api.deleteOutfit(token, outfit.id);
       setOutfits((current) => current?.filter((o) => o.id !== outfit.id) ?? null);
     } catch (err) {
-      setError((err as ApiError).detail ?? "Couldn't delete that set.");
+      setError(friendlyError(err, "Couldn't delete that set."));
     }
   }
 

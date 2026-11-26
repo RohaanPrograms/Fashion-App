@@ -13,15 +13,18 @@ const palette = {
   panel: "#E3DBD6", // a step darker: photo placeholders, skeletons, the desktop backdrop
   surface: "#F6F2EF", // a step lighter: dialogs, menus, text fields, round buttons
   ink: "#1B1418", // text and main buttons: plum-black (14.6:1 on paper)
+  inkHover: "#352A30", // a main button under the mouse
   inkSoft: "#6A5E64", // secondary text (5.0:1 on paper)
   line: "rgba(27, 20, 24, 0.16)", // outlines
   lineSoft: "rgba(27, 20, 24, 0.09)", // faint dividers
   // Pink: likes, the builder's picks, progress dots, badges. Never text under
   // 18 px: on paper it's 3.9:1, below the 4.5:1 that small text needs.
   accent: "#E00A66",
+  accentHover: "#C70859",
   accentInk: "#FFFFFF", // text on pink (4.8:1)
   accentOnDark: "#FF2E82", // pink on ink-coloured surfaces (5.1:1)
   danger: "#B3261E", // destructive actions only, so "delete" never looks like "like"
+  dangerHover: "#9A1F18",
   dangerInk: "#FFFFFF",
   paperSoft: "rgba(236, 230, 226, 0.78)", // secondary text on dark surfaces
   lineOnDark: "rgba(236, 230, 226, 0.2)", // dividers on dark surfaces

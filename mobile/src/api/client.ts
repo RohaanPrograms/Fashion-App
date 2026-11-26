@@ -125,22 +125,30 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    // fetch only throws for network-level failures (server down, wrong IP, no wifi).
-    throw {
-      status: 0,
-      detail: `Could not reach the server at ${API_BASE_URL}. Is the backend running?`,
-    } as ApiError;
+    // fetch only throws for network-level failures (server down, wrong IP, no
+    // wifi). The address helps developers, not visitors, so it goes to the
+    // console during development only; screens use friendlyError (errors.ts).
+    if (__DEV__) console.warn(`Could not reach the API at ${API_BASE_URL}`);
+    throw { status: 0, detail: "" } as ApiError;
   }
 
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    // Not JSON: an error page from the hosting service in front of the API
+    // (a 502, say). Keep its status, so a 502/503/504 is still retried, and
+    // drop the page itself. A success that isn't JSON counts as server trouble.
+    throw { status: res.ok ? 502 : res.status, detail: "" } as ApiError;
+  }
 
   if (!res.ok) {
-    const detail = data?.detail ?? res.statusText ?? "Request failed";
-    throw {
-      status: res.status,
-      detail: typeof detail === "string" ? detail : JSON.stringify(detail),
-    } as ApiError;
+    // Our API writes its refusals as sentences for people ("Only one bag per
+    // set…"). FastAPI's own checks send a list of field errors instead; that
+    // isn't for people, so it's left out and the screen's fallback words show.
+    const sent = (data as { detail?: unknown } | null)?.detail;
+    throw { status: res.status, detail: typeof sent === "string" ? sent : "" } as ApiError;
   }
 
   return data as T;

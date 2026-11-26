@@ -10,7 +10,8 @@ import { useCallback, useState } from "react";
 import { FlatList, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { api, type ApiError, type Product } from "../../src/api/client";
+import { api, type Product } from "../../src/api/client";
+import { friendlyError } from "../../src/api/errors";
 import { useAuth } from "../../src/auth/AuthContext";
 import { AccountBanner } from "../../src/components/AccountBanner";
 import { ConfirmButton } from "../../src/components/ConfirmButton";
@@ -49,7 +50,7 @@ export default function Wardrobe() {
       setItems((await api.wardrobe(token)).items);
       setError(null);
     } catch (err) {
-      setError((err as ApiError).detail ?? "Couldn't load your wardrobe.");
+      setError(friendlyError(err, "Couldn't load your wardrobe."));
     }
   }, []);
   useFocusEffect(
@@ -65,7 +66,7 @@ export default function Wardrobe() {
       await api.removeFromWardrobe(token, product.id);
       setItems((current) => current?.filter((p) => p.id !== product.id) ?? null);
     } catch (err) {
-      setError((err as ApiError).detail ?? "Couldn't remove that item.");
+      setError(friendlyError(err, "Couldn't remove that item."));
     }
   }
 
@@ -77,7 +78,7 @@ export default function Wardrobe() {
       setItems([]);
       bumpFeedReset(); // tells the Feed tab to start again
     } catch (err) {
-      setError((err as ApiError).detail ?? "Couldn't start over.");
+      setError(friendlyError(err, "Couldn't start over."));
     }
   }
 

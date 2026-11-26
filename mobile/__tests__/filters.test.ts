@@ -3,7 +3,7 @@
 import type { CategoryOption } from "../src/api/client";
 import {
   NO_PICKS,
-  exhaustedMessage,
+  exhaustedCopy,
   filterQuery,
   pickLabel,
   picksIn,
@@ -66,9 +66,18 @@ test("picks are named in words", () => {
   );
 });
 
-test("running out says what ran out", () => {
-  expect(exhaustedMessage(NO_PICKS, options)).toMatch(/whole catalogue/);
-  expect(exhaustedMessage(["shoes:boots", "accessories:sunglasses"], options)).toBe(
-    "You've seen all the boots and sunglasses. Change the filter, or pick All."
-  );
+test("running out with no filter: the whole catalogue, and the way back is starting over", () => {
+  expect(exhaustedCopy(NO_PICKS, options)).toEqual({
+    title: "You've seen everything",
+    message: "That's the whole catalogue. Start over to see it again from the best-sellers.",
+    action: "start-over",
+  });
+});
+
+test("running out within a filter: says what ran out, and the way back is showing everything", () => {
+  expect(exhaustedCopy(["shoes:boots", "accessories:sunglasses"], options)).toEqual({
+    title: "No more boots and sunglasses",
+    message: "You've seen all the boots and sunglasses for now. Show everything, or pick other types.",
+    action: "show-everything",
+  });
 });
