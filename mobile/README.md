@@ -53,19 +53,21 @@ app/                     # Expo Router: each file is a screen (a route)
   login.tsx              # /login
   save.tsx               # /save: a guest saves their wardrobe (email, code, password)
   (tabs)/                # the tab bar (the folder name isn't in the address)
-    feed.tsx             # /feed: filters, one card at a time, ⓘ panel
-    wardrobe.tsx         # /wardrobe: liked items; remove; start over
+    feed.tsx             # /feed: filters, the swipe deck (drag, buttons, keys), ⓘ panel
+    wardrobe.tsx         # /wardrobe: liked items; remove with Undo; ⋯ menu (currency, account, start over)
     outfits.tsx          # /outfits: saved sets
-  outfits/new.tsx        # /outfits/new: the set builder
+  outfits/new.tsx        # /outfits/new: the set builder (outfits/[id]/edit.tsx edits a set)
 src/
   config.ts              # API base URL per environment
-  theme.ts               # shared colours + styles
+  theme.ts               # design tokens: colours, fonts, sizes (from the project page)
   format.ts              # prices
-  api/                   # fetch wrapper for the backend; one retry for swipes
+  api/                   # fetch wrapper for the backend; plain-words errors; one retry for swipes
   auth/                  # login state, guest start-up
-  feed/                  # feed queue, progress, filters, the "why" text
+  feed/                  # feed queue, progress, filters, swipe deck and its rules, the "why" text
   outfits/builder.ts     # set-builder rules (mirror the server's)
-  components/            # card, tiles, filter bar, buttons, phone frame
+  components/            # card, tiles, filter bars, phone frame
+  ui/                    # shared pieces: buttons, chips, toasts, dialogs, menus, skeletons, empty states
+  wardrobe/, outfits/    # wardrobe filters and undo; set cards and the outfit strip
 __tests__/               # Jest tests for the pure logic in src/
 ```
 

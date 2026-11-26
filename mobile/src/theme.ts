@@ -35,20 +35,7 @@ const palette = {
   panelScrim: "rgba(27, 20, 24, 0.9)", // the ⓘ panel over a photo
 };
 
-export const colors = {
-  ...palette,
-  // The names screens used before the polish pass. They point at the new
-  // palette, so every screen takes the new colours at once; they're removed
-  // once every screen uses the names above.
-  background: palette.paper,
-  text: palette.ink,
-  muted: palette.inkSoft,
-  primary: palette.ink,
-  primaryText: palette.paper,
-  border: palette.line,
-  error: palette.danger,
-  fieldBg: palette.surface,
-};
+export const colors = palette;
 
 // ---------------------------------------------------------------------------
 // Fonts: the phone's or browser's own, nothing downloaded. On the web these

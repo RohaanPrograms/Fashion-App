@@ -12,7 +12,7 @@ Swipe as a guest, no sign-up · Every card says *why* it was picked · Collect w
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth%20%2B%20Storage-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com/)
 [![React Native](https://img.shields.io/badge/React%20Native-Expo-61DAFB?logo=react&logoColor=black)](https://expo.dev/)
-[![Status](https://img.shields.io/badge/status-Phase%203%20·%20Live-brightgreen)](#roadmap)
+[![Status](https://img.shields.io/badge/status-Phase%204%20·%20Live-brightgreen)](#roadmap)
 
 </div>
 
@@ -40,13 +40,14 @@ Every gap is well clear of chance: the 95% bootstrap intervals don't overlap (re
 
 | | Feature | How it works |
 |---|---|---|
-| 🔥 | **Discovery feed** | One card at a time: ✕ dislike, ↷ not sure, ♡ like. Opens straight in as a guest. Best-sellers until your 3rd like, then personalised. |
+| 🔥 | **Discovery feed** | One card at a time: drag it right to like, left to dislike, or tap ✕ ↷ ♡ (on a computer, ← ↓ →). Opens straight in as a guest. Best-sellers until your 3rd like, then personalised. |
 | 🧠 | **Learns your style** | Each garment has 128 learned numbers. Your taste is the average of the ones you like (minus a little of what you dislike); every garment is ranked by how close it sits. |
 | 💡 | **Explains itself** | Tap ⓘ: what the piece is (type, colour, pattern, description) and *why* it's there — "because you liked the black hoodie", with the match score. |
 | 🔎 | **Filters** | Categories and garment types, several at once ("T-shirts + Sunglasses"); the feed takes turns between them, each still ranked by your taste. |
-| 👗 | **Wardrobe** | Everything you liked, in one grid, filterable by category, type, colour and pattern. Remove items, or start over. |
+| 👗 | **Wardrobe** | Everything you liked, in one grid, filterable by category, type, colour and pattern. Remove items (with Undo), or start over. |
 | 🧩 | **Sets** | Build outfits from your wardrobe with a live total price: layers (a tee under a jacket, a tank under a dress), stacked jewellery, one bag and hat; edit them any time. |
 | ✉️ | **Save your wardrobe** | A guest can add an email (verified with a one-time code) and a password at any time, keeping every swipe. |
+| ✨ | **Finished edges** | Loading placeholders in the shape of what's coming, errors in plain words with a retry, undo and confirm dialogs, keyboard shortcuts and focus rings, and "reduce motion" respected; one design system shared with the project page. |
 
 ## How it works
 
@@ -68,7 +69,7 @@ Every gap is well clear of chance: the 95% bootstrap intervals don't overlap (re
 ## Decisions not taken
 
 - **No vector database.** 5,000 × 128 floats is about 2.6 MB: it fits in memory and ranks in milliseconds. A vector database starts to pay off around a million items, and even then pgvector (inside the existing Postgres) would come first.
-- **No swipe gesture yet.** Buttons first; the card is built so a gesture can wrap it later without a rewrite.
+- **No gesture or animation library.** The swipe is React Native's own `PanResponder` and `Animated`, wrapped around the existing card: one less dependency to keep in step with Expo.
 - **No style quiz.** Cold start is best-sellers until 3 likes: the swipes *are* the quiz.
 
 ## Architecture
@@ -114,7 +115,7 @@ Every push to `main` runs CI (the backend tests, the app's type check and Jest t
 | Database | Supabase (PostgreSQL) | Products, item vectors, interactions, outfits. |
 | Photos | Supabase Storage | 5,000 product photos as 400×600 WebP. |
 | ML | `implicit` (ALS), numpy, pandas, scipy | Trained offline on a CPU in minutes; no inference service needed. |
-| Tests / CI | pytest (361), Jest (75), GitHub Actions | Real logic (ranking, history, filters, auth, the app's queue and rules) is tested; a daily job keeps the free-tier database awake. |
+| Tests / CI | pytest (384), Jest (206), GitHub Actions | Real logic (ranking, history, filters, auth, the app's queue and rules) is tested; a daily job keeps the free-tier database awake. |
 
 ## API (v1)
 
@@ -149,7 +150,7 @@ python -m venv .venv
 pip install -r requirements-dev.txt   # server + ML + test dependencies
 cp .env.example .env                  # then fill in your Supabase keys
 
-python -m pytest -q                   # 361 tests
+python -m pytest -q                   # 384 tests
 uvicorn app.main:app --reload         # http://localhost:8000/docs
 ```
 
@@ -158,7 +159,7 @@ uvicorn app.main:app --reload         # http://localhost:8000/docs
 ```bash
 cd Fashion-App/mobile
 npm install
-npx jest                              # 75 tests
+npx jest                              # 206 tests
 npx tsc --noEmit                      # type check
 npx expo start                        # then press w for the web version
 ```
@@ -187,7 +188,7 @@ docs/metrics.json     The evaluation results
 - **Phase 1 — Data and model** ✅ Catalogue, time split, ALS at 32–256 factors, cold-start evaluation with bootstrap intervals.
 - **Phase 2 — Backend** ✅ Feed, interactions, wardrobe, outfits, guest sessions; deployed on Railway.
 - **Phase 3 — App and front door** ✅ Feed / Wardrobe / Sets, "why am I seeing this?", filters, saving a guest's account, live at fittfeed.com, the project page, this README.
-- **Next — from tester feedback:** edit a saved set, wardrobe filters, layering in sets, local currency; then a visual polish pass and a demo recording.
+- **Phase 4 — Polish** (in progress) From tester feedback: edit a saved set, wardrobe filters, layering in sets, local currency. Then the visual polish pass: the project page's look throughout, drag-to-swipe, loading placeholders, undo, plain-words errors, a branded desktop frame and a new icon. Next: a demo recording.
 
 **Designed, deliberately not built (yet):** visual search, virtual try-on, affiliate checkout, contextual bandits, trend clustering — each cut for scope, not feasibility.
 

@@ -2,14 +2,15 @@
 // Wardrobe's currency, account and Start over. Accessible: the button says it
 // opens a menu and whether it's open; while open, keyboard focus stays in the
 // menu, Escape or a tap outside closes it, and focus returns to the ⋯ button
-// (React Native's Modal does that focus handling in a browser).
+// (React Native's Modal does that focus handling in a browser). The Modal
+// itself never animates (see useEntrance.ts for why); the list fades in.
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRef, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Animated, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import { colors, radius, shadow, space } from "../theme";
 import { IconButton, type IconName } from "./IconButton";
-import { useReducedMotion } from "./motion";
+import { useEntrance } from "./useEntrance";
 import { useOverlay } from "./overlays";
 
 export type MenuItem = {
@@ -25,7 +26,6 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
   const [anchor, setAnchor] = useState({ top: 0, right: 0 });
   const trigger = useRef<View>(null);
   const { width } = useWindowDimensions();
-  const reduced = useReducedMotion();
   useOverlay(open);
 
   // Open just under the ⋯ button, lined up with its right edge.
@@ -57,19 +57,44 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
           onPress={show}
         />
       </View>
-      <Modal visible={open} transparent animationType={reduced ? "none" : "fade"} onRequestClose={() => setOpen(false)}>
-        <View style={s.layer}>
-          <View role="menu" aria-label={label} style={[s.panel, shadow.float, { top: anchor.top, right: anchor.right }]}>
-            {items.map((item) => (
-              <MenuRow key={item.label} item={item} onPress={() => choose(item)} />
-            ))}
-          </View>
-          {/* Tapping outside closes it. After the menu in the page, so focus
-              starts on the first item; zIndex draws it underneath. */}
-          <Pressable style={s.backdrop} onPress={() => setOpen(false)} focusable={false} aria-hidden />
-        </View>
+      <Modal visible={open} transparent animationType="none" onRequestClose={() => setOpen(false)}>
+        <MenuPanel label={label} items={items} anchor={anchor} onChoose={choose} onClose={() => setOpen(false)} />
       </Modal>
     </>
+  );
+}
+
+// Mounted each time the menu opens, so its entrance runs every time.
+function MenuPanel({
+  label,
+  items,
+  anchor,
+  onChoose,
+  onClose,
+}: {
+  label: string;
+  items: MenuItem[];
+  anchor: { top: number; right: number };
+  onChoose: (item: MenuItem) => void;
+  onClose: () => void;
+}) {
+  const shown = useEntrance();
+  const drop = shown.interpolate({ inputRange: [0, 1], outputRange: [-4, 0] });
+  return (
+    <View style={s.layer}>
+      <Animated.View
+        role="menu"
+        aria-label={label}
+        style={[s.panel, shadow.float, { top: anchor.top, right: anchor.right, opacity: shown, transform: [{ translateY: drop }] }]}
+      >
+        {items.map((item) => (
+          <MenuRow key={item.label} item={item} onPress={() => onChoose(item)} />
+        ))}
+      </Animated.View>
+      {/* Tapping outside closes it. After the menu in the page, so focus
+          starts on the first item; zIndex draws it underneath. */}
+      <Pressable style={s.backdrop} onPress={onClose} focusable={false} aria-hidden />
+    </View>
   );
 }
 
