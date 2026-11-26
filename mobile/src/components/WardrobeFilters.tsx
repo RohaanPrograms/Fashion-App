@@ -1,12 +1,13 @@
-// The wardrobe's filter controls: a "Filter" button that opens a panel of
-// on/off buttons (Category, Type, Colour, Pattern), each with a count, built
-// from what's in the wardrobe; and a "Showing 7 of 23 · Clear" line. It only
-// draws and reports taps; the rules are in src/wardrobe/filters.ts.
+// The wardrobe's filters: a "Filter" chip that opens a panel of on/off chips
+// (Category, Type, Colour, Pattern), each with a count, built from what's in
+// the wardrobe; and "Showing 7 of 23 · Clear". It only draws and reports
+// taps; the rules are in src/wardrobe/filters.ts.
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { Product } from "../api/client";
-import { colors } from "../theme";
+import { colors, space, typography } from "../theme";
+import { Chip } from "../ui/Chip";
 import {
   FACETS,
   NO_WARDROBE_FILTER,
@@ -32,17 +33,12 @@ export function WardrobeFilters({ items, shown, filter, onChange }: Props) {
   return (
     <View style={f.wrap}>
       <View style={f.bar}>
-        <Pressable
+        <Chip
+          label={active > 0 ? `Filter · ${active}` : "Filter"}
+          selected={active > 0}
+          expanded={open}
           onPress={() => setOpen((o) => !o)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-          style={({ pressed }) => [f.toggle, active > 0 && f.toggleOn, pressed && f.pressed]}
-        >
-          <Text style={[f.toggleText, active > 0 && f.textOn]}>
-            {open ? "Hide filters" : "Filter"}
-            {active > 0 ? ` · ${active}` : ""}
-          </Text>
-        </Pressable>
+        />
         {active > 0 && (
           <View style={f.summary}>
             <Text style={f.summaryText}>{shownSummary(shown, items.length)}</Text>
@@ -59,26 +55,19 @@ export function WardrobeFilters({ items, shown, filter, onChange }: Props) {
           if (options.length === 0) return null;
           return (
             <View key={key} style={f.section}>
-              <Text style={f.sectionLabel}>{label}</Text>
+              <Text style={typography.eyebrow}>{label}</Text>
               {/* Wraps onto more lines: a wardrobe has few enough values to show them all. */}
               <View style={f.chips}>
-                {options.map(({ value, count }) => {
-                  const on = filter[key].includes(value);
-                  return (
-                    <Pressable
-                      key={value}
-                      onPress={() => onChange(toggleValue(filter, key, value))}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: on }}
-                      accessibilityLabel={`${label}: ${value}, ${count} ${count === 1 ? "item" : "items"}`}
-                      style={({ pressed }) => [f.chip, on && f.chipOn, pressed && f.pressed]}
-                    >
-                      <Text style={[f.chipText, on && f.textOn]}>
-                        {value} · {count}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                {options.map(({ value, count }) => (
+                  <Chip
+                    key={value}
+                    label={`${value} · ${count}`}
+                    accessibilityLabel={`${label}: ${value}, ${count} ${count === 1 ? "piece" : "pieces"}`}
+                    selected={filter[key].includes(value)}
+                    small
+                    onPress={() => onChange(toggleValue(filter, key, value))}
+                  />
+                ))}
               </View>
             </View>
           );
@@ -88,33 +77,11 @@ export function WardrobeFilters({ items, shown, filter, onChange }: Props) {
 }
 
 const f = StyleSheet.create({
-  wrap: { gap: 10 },
-  bar: { flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" },
-  toggle: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  toggleOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  toggleText: { fontSize: 14, color: colors.text, fontWeight: "600" },
-  summary: { flexDirection: "row", alignItems: "center", gap: 10 },
-  summaryText: { fontSize: 13, color: colors.text },
-  clear: { fontSize: 13, color: colors.primary, fontWeight: "600", textDecorationLine: "underline" },
+  wrap: { gap: space.md },
+  bar: { flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" },
+  summary: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  summaryText: { fontSize: 13, color: colors.ink },
+  clear: { fontSize: 13, color: colors.ink, fontWeight: "600", textDecorationLine: "underline" },
   section: { gap: 6 },
-  sectionLabel: { fontSize: 12, fontWeight: "700", color: colors.muted, letterSpacing: 0.6 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    backgroundColor: colors.background,
-  },
-  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: 13, color: colors.text },
-  textOn: { color: colors.primaryText },
-  pressed: { opacity: 0.6 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
 });

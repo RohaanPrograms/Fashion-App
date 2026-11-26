@@ -1,27 +1,36 @@
 // Everything you liked, in a grid. Reloads every time the tab is opened, so
-// likes from the feed are always there. Remove takes an item out (it still
-// counts towards your taste); Start over wipes every swipe. Both ask by
-// turning red ("Are you sure?") and act on a second tap: no pop-ups.
-// The account banner lives here too: "Save your wardrobe with an email" for
-// guests, the email and "Log out" for everyone else. "Filter" narrows the grid
-// by category, type, colour and pattern (src/wardrobe/filters.ts).
-import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+// likes from the feed are always there (and clears the tab's pink badge).
+//
+//   × on a tile    removes it at once, with "Removed … · Undo" (Undo likes it
+//                  again). It still counts towards your taste.
+//   ⋯ menu         currency, Save your wardrobe / Log out, and Start over
+//                  (which asks first, in a dialog: it can't be undone)
+//   Filter         narrows the grid by category, type, colour and pattern
+//                  (src/wardrobe/filters.ts)
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import { FlatList, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { api, type Product } from "../../src/api/client";
 import { friendlyError } from "../../src/api/errors";
 import { useAuth } from "../../src/auth/AuthContext";
-import { AccountBanner } from "../../src/components/AccountBanner";
-import { ConfirmButton } from "../../src/components/ConfirmButton";
-import { CurrencyPicker } from "../../src/components/CurrencyPicker";
 import { ProductTile } from "../../src/components/ProductTile";
 import { WardrobeFilters } from "../../src/components/WardrobeFilters";
+import { DEFAULT_CURRENCY } from "../../src/currency";
+import { useDisplayCurrency } from "../../src/currencyStore";
 import { clearNewLikes } from "../../src/feed/newLikes";
-import { bumpFeedReset } from "../../src/feed/resetSignal";
-import { colors, styles } from "../../src/theme";
+import { colors, space, typography } from "../../src/theme";
+import { EmptyState, ErrorState } from "../../src/ui/EmptyState";
+import { Menu, type MenuItem } from "../../src/ui/Menu";
+import { TileSkeleton } from "../../src/ui/TileSkeleton";
+import { useToast } from "../../src/ui/toast/ToastProvider";
+import { useDelayedFlag } from "../../src/ui/useDelayedFlag";
+import { CurrencyDialog, currencySymbol } from "../../src/wardrobe/CurrencyDialog";
 import { NO_WARDROBE_FILTER, applyFilter, type WardrobeFilter } from "../../src/wardrobe/filters";
+import { GuestNote } from "../../src/wardrobe/GuestNote";
+import { restoreItem, withoutItem, type Removed } from "../../src/wardrobe/optimistic";
+import { useStartOver } from "../../src/wardrobe/useStartOver";
 
 const GAP = 12;
 const PADDING = 16;
@@ -30,28 +39,37 @@ const PADDING = 16;
 const MAX_WIDTH = 430;
 
 export default function Wardrobe() {
-  const { getValidToken } = useAuth();
+  const { getValidToken, user, signOut } = useAuth();
+  const router = useRouter();
+  const toast = useToast();
+  const startOver = useStartOver();
+  const display = useDisplayCurrency();
   const { width } = useWindowDimensions();
   const columnWidth = Math.min(width, MAX_WIDTH);
-  const tileWidth = (columnWidth - PADDING * 2 - GAP) / 2;
+  const tileWidth = Math.floor((columnWidth - PADDING * 2 - GAP) / 2);
 
   // null = still loading the first time; [] = loaded, nothing liked yet.
   const [items, setItems] = useState<Product[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  // Narrows what the grid shows; the title's count stays the whole wardrobe.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<WardrobeFilter>(NO_WARDROBE_FILTER);
+  const [currencyOpen, setCurrencyOpen] = useState(false);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
   const shown = items ? applyFilter(items, filter) : [];
+  const showSkeleton = useDelayedFlag(items === null && !loadError);
 
-  // useFocusEffect runs every time this tab comes into view. getValidToken
-  // always reads the latest session, so the first copy is fine to keep: hence
-  // the empty dependency list.
+  // useFocusEffect runs every time this tab comes into view.
   const load = useCallback(async () => {
     try {
       const token = await getValidToken();
       setItems((await api.wardrobe(token)).items);
-      setError(null);
+      setLoadError(null);
     } catch (err) {
-      setError(friendlyError(err, "Couldn't load your wardrobe."));
+      const message = friendlyError(err, "Couldn't load your wardrobe.");
+      // The first load failed: say so in place of the grid. A refresh failed
+      // while the grid is showing: keep it, and mention it in passing.
+      if (itemsRef.current === null) setLoadError(message);
+      else toast.show({ kind: "error", message: `Couldn't refresh your wardrobe. ${message}` });
     }
   }, []);
   useFocusEffect(
@@ -61,93 +79,125 @@ export default function Wardrobe() {
     }, [load])
   );
 
-  // Already confirmed by the button's second tap.
   async function remove(product: Product) {
+    const { items: rest, removed } = withoutItem(itemsRef.current ?? [], product.id);
+    if (!removed) return;
+    setItems(rest);
     try {
       const token = await getValidToken();
       await api.removeFromWardrobe(token, product.id);
-      setItems((current) => current?.filter((p) => p.id !== product.id) ?? null);
+      toast.show({
+        kind: "success",
+        message: `Removed ${product.name}. It still shapes your feed.`,
+        action: { label: "Undo", onPress: () => void undo(removed) },
+      });
     } catch (err) {
-      setError(friendlyError(err, "Couldn't remove that item."));
+      setItems((now) => restoreItem(now ?? [], removed));
+      toast.show({ kind: "error", message: `Couldn't remove that. ${friendlyError(err, "Try again.")}` });
     }
   }
 
-  // Already confirmed by the button's second tap.
-  async function startOver() {
+  // Undo puts the piece back at once and likes it again on the server.
+  async function undo(removed: Removed) {
+    setItems((now) => restoreItem(now ?? [], removed));
     try {
       const token = await getValidToken();
-      await api.startOver(token);
-      setItems([]);
-      bumpFeedReset(); // tells the Feed tab to start again
+      await api.interact(token, removed.item.id, "like");
     } catch (err) {
-      setError(friendlyError(err, "Couldn't start over."));
+      setItems((now) => withoutItem(now ?? [], removed.item.id).items);
+      toast.show({ kind: "error", message: `Couldn't put it back. ${friendlyError(err, "Try again.")}` });
     }
+  }
+
+  const menuItems: MenuItem[] = [
+    {
+      label: `Prices in ${currencySymbol(display)}${display !== DEFAULT_CURRENCY ? " (approximate)" : ""}`,
+      icon: "cash-outline",
+      onPress: () => setCurrencyOpen(true),
+    },
+    user?.is_anonymous
+      ? { label: "Save your wardrobe with an email", icon: "mail-outline", onPress: () => router.push("/save") }
+      : { label: "Log out", icon: "log-out-outline", note: user?.email ? `Signed in as ${user.email}` : undefined, onPress: () => void signOut() },
+    {
+      label: "Start over…",
+      icon: "refresh-outline",
+      tone: "danger",
+      onPress: () => void startOver().then((ok) => ok && setItems([])),
+    },
+  ];
+
+  let empty = null;
+  if (loadError && items === null) {
+    empty = <ErrorState title="Couldn't load your wardrobe" message={loadError} onRetry={() => void load()} />;
+  } else if (items === null) {
+    empty = showSkeleton ? (
+      <View style={s.skeletonGrid} role="progressbar" aria-busy aria-label="Loading your wardrobe">
+        {Array.from({ length: 6 }, (_, i) => (
+          <TileSkeleton key={i} width={tileWidth} />
+        ))}
+      </View>
+    ) : null;
+  } else if (items.length === 0) {
+    empty = (
+      <EmptyState
+        icon="heart-outline"
+        title="Your wardrobe is empty"
+        message="Tap ♥ on anything you'd wear and it lands here."
+        action={{ label: "Go to the feed", onPress: () => router.navigate("/feed") }}
+      />
+    );
+  } else if (shown.length === 0) {
+    empty = (
+      <EmptyState
+        icon="funnel-outline"
+        title="Nothing matches these filters"
+        message="Try fewer filters, or clear them to see everything again."
+        action={{ label: "Clear filters", onPress: () => setFilter(NO_WARDROBE_FILTER) }}
+      />
+    );
   }
 
   return (
-    <SafeAreaView style={local.screen} edges={["top"]}>
+    <SafeAreaView style={s.screen} edges={["top"]}>
       <FlatList
         style={{ width: columnWidth, alignSelf: "center" }}
         data={shown}
         keyExtractor={(p) => p.id}
         numColumns={2}
         columnWrapperStyle={{ gap: GAP }}
-        contentContainerStyle={{ gap: GAP, padding: PADDING }}
+        contentContainerStyle={{ gap: GAP, padding: PADDING, flexGrow: 1 }}
         ListHeaderComponent={
-          <View style={{ gap: 12 }}>
-            <View style={local.headerRow}>
-              <Text style={styles.title}>Wardrobe{items ? ` (${items.length})` : ""}</Text>
-              {items !== null && (
-                <ConfirmButton
-                  label="Start over"
-                  confirmLabel="Clear everything?"
-                  danger
-                  compact
-                  accessibilityLabel="Start over: clear every like and dislike"
-                  onConfirm={() => void startOver()}
-                />
-              )}
+          <View style={s.head}>
+            <View style={s.titleRow}>
+              <View style={s.title}>
+                <Text style={typography.title} accessibilityRole="header">
+                  Wardrobe
+                </Text>
+                {items && items.length > 0 && (
+                  <Text style={typography.eyebrow}>
+                    {items.length} {items.length === 1 ? "piece" : "pieces"}
+                  </Text>
+                )}
+              </View>
+              <Menu label="More options" items={menuItems} />
             </View>
-            <AccountBanner />
-            <CurrencyPicker />
-            {error && <Text style={styles.error}>{error}</Text>}
-            {items !== null && (
-              <WardrobeFilters items={items} shown={shown.length} filter={filter} onChange={setFilter} />
-            )}
-            {items !== null && (
-              // What a pop-up would have explained, said once for the whole screen.
-              <Text style={local.hint}>
-                {items.length > 0 &&
-                  "Removed items still count towards your taste, and may come back in the feed after 20 more swipes. "}
-                Start over clears every like and dislike, and the feed goes back to best-sellers. Saved sets stay.
-              </Text>
-            )}
+            <GuestNote />
+            {items && <WardrobeFilters items={items} shown={shown.length} filter={filter} onChange={setFilter} />}
           </View>
         }
-        ListEmptyComponent={
-          items === null ? null : items.length > 0 ? (
-            <Text style={styles.subtitle}>Nothing in your wardrobe matches these filters.</Text>
-          ) : (
-            <Text style={styles.subtitle}>Nothing here yet. Tap ♡ on the Feed tab and it lands here.</Text>
-          )
-        }
-        renderItem={({ item }) => (
-          <View style={{ width: tileWidth, gap: 6 }}>
-            <ProductTile product={item} width={tileWidth} />
-            <ConfirmButton
-              label="Remove"
-              accessibilityLabel={`Remove ${item.name}`}
-              onConfirm={() => void remove(item)}
-            />
-          </View>
-        )}
+        ListEmptyComponent={<View style={s.empty}>{empty}</View>}
+        renderItem={({ item }) => <ProductTile product={item} width={tileWidth} onRemove={() => void remove(item)} />}
       />
+      <CurrencyDialog visible={currencyOpen} onClose={() => setCurrencyOpen(false)} />
     </SafeAreaView>
   );
 }
 
-const local = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  hint: { color: colors.muted, fontSize: 13 },
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.paper },
+  head: { gap: space.md, marginBottom: space.xs },
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  title: { flexDirection: "row", alignItems: "baseline", gap: space.md },
+  empty: { flex: 1, justifyContent: "center", paddingVertical: space.xxl },
+  skeletonGrid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
 });
